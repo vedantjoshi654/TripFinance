@@ -1,0 +1,15 @@
+# Builds & binaries
+*.apk
+*.aab
+
+# Signing secrets
+*.jks
+*.keystore
+key.properties
+
+# OS / IDE / Logs
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/
