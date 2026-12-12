@@ -12,6 +12,7 @@ import '../../core/money.dart';
 import '../../models.dart';
 import '../../theme/app_theme.dart';
 import '../widgets/common.dart';
+import '../widgets/receipt_bits.dart';
 import 'tour_form_screen.dart';
 
 String reportExportFileName(Tour? tour, ReportRecord record) {
@@ -98,6 +99,22 @@ class ReportsScreen extends StatelessWidget {
               context,
               controller.activeTour ?? tours.first,
             ),
+          ),
+          Builder(
+            builder: (context) {
+              final selectedTour = controller.activeTour ?? tours.first;
+              final receiptExpenses = selectedTour.expenses
+                  .where((e) => e.receipts.isNotEmpty)
+                  .toList();
+              if (receiptExpenses.isEmpty) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(top: 20),
+                child: _TourReceiptsSection(
+                  tourLabel: selectedTour.primaryLabel,
+                  expenses: receiptExpenses,
+                ),
+              );
+            },
           ),
           const SizedBox(height: 20),
           if (reports.isEmpty)
@@ -1297,6 +1314,43 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
                     ],
                   ),
                 ),
+              Builder(
+                builder: (context) {
+                  final receiptExpenses = (tour?.expenses ?? const <Expense>[])
+                      .where(
+                        (e) =>
+                            e.receipts.isNotEmpty &&
+                            e.date.compareTo(record.periodStart) >= 0 &&
+                            e.date.compareTo(record.periodEnd) <= 0,
+                      )
+                      .toList();
+                  if (receiptExpenses.isEmpty) return const SizedBox.shrink();
+                  final totalReceipts = receiptExpenses.fold<int>(
+                    0,
+                    (sum, e) => sum + e.receipts.length,
+                  );
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: ActionChip(
+                        avatar: Icon(
+                          Icons.visibility_outlined,
+                          size: 16,
+                          color: t.primary,
+                        ),
+                        label: Text(
+                          'View $totalReceipts receipt${totalReceipts == 1 ? '' : 's'}',
+                        ),
+                        onPressed: () => _showPeriodReceiptsSheet(
+                          context,
+                          receiptExpenses,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
               const SizedBox(height: 10),
               Expanded(
                 child: FutureBuilder<Uint8List?>(
@@ -1610,4 +1664,172 @@ Future<void> _saveBytes(
     if (!context.mounted) return;
     showAppSnack(context, 'Could not save the file: $error', error: true);
   }
+}
+
+class _TourReceiptsSection extends StatelessWidget {
+  const _TourReceiptsSection({
+    required this.tourLabel,
+    required this.expenses,
+  });
+
+  final String tourLabel;
+  final List<Expense> expenses;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionHeading(
+          title: 'Attached receipts',
+          subtitle: '$tourLabel · ${expenses.length} expense${expenses.length == 1 ? '' : 's'} with photo',
+        ),
+        const SizedBox(height: 10),
+        for (var i = 0; i < expenses.length; i++) ...[
+          _ReceiptExpenseRow(expense: expenses[i]),
+          if (i < expenses.length - 1) const SizedBox(height: 9),
+        ],
+      ],
+    );
+  }
+}
+
+class _ReceiptExpenseRow extends StatelessWidget {
+  const _ReceiptExpenseRow({required this.expense});
+
+  final Expense expense;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTokens.of(context);
+    final title = expense.description.trim().isNotEmpty
+        ? expense.description.trim()
+        : expense.category.label;
+    return SoftCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      child: Row(
+        children: [
+          StoredReceiptImage(
+            relativePath: expense.receipts.first.relativePath,
+            width: 42,
+            height: 42,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${formatDateShort(expense.date)} · ${formatPaise(expense.amountPaise)} · ${expense.receiptLabel}',
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodySmall
+                      ?.copyWith(color: t.muted),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          OutlinedButton.icon(
+            onPressed: () => _openExpenseReceipts(context, expense),
+            icon: const Icon(Icons.visibility_outlined, size: 16),
+            label: const Text('View'),
+            style: OutlinedButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+Future<void> _openExpenseReceipts(
+  BuildContext context,
+  Expense expense,
+) async {
+  if (expense.receipts.isEmpty) return;
+  if (expense.receipts.length == 1) {
+    await openReceiptViewer(context, expense.receipts.first.relativePath);
+    return;
+  }
+  await _showPeriodReceiptsSheet(context, [expense]);
+}
+
+Future<void> _showPeriodReceiptsSheet(
+  BuildContext context,
+  List<Expense> expenses,
+) async {
+  await showAppSheet<void>(
+    context,
+    builder: (sheetContext) {
+      return SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SheetHandle(),
+              const SheetTitle(
+                title: 'Attached receipts',
+                subtitle: 'Tap View to inspect full receipt photo',
+              ),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final expense in expenses)
+                      for (var i = 0; i < expense.receipts.length; i++)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: StoredReceiptImage(
+                            relativePath: expense.receipts[i].relativePath,
+                            width: 44,
+                            height: 44,
+                          ),
+                          title: Text(
+                            expense.description.trim().isNotEmpty
+                                ? expense.description.trim()
+                                : expense.category.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(
+                            '${formatDateShort(expense.date)} · ${formatPaise(expense.amountPaise)}'
+                            '${expense.receipts.length > 1 ? ' · Photo ${i + 1}' : ''}',
+                          ),
+                          trailing: OutlinedButton.icon(
+                            onPressed: () {
+                              Navigator.of(sheetContext).pop();
+                              openReceiptViewer(
+                                context,
+                                expense.receipts[i].relativePath,
+                              );
+                            },
+                            icon: const Icon(Icons.visibility_outlined, size: 16),
+                            label: const Text('View'),
+                            style: OutlinedButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                            ),
+                          ),
+                        ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }
