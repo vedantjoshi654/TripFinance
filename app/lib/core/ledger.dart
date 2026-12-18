@@ -127,11 +127,13 @@ class DayCategoryItem {
     required this.category,
     required this.count,
     required this.grossPaise,
+    this.descriptions = const <String>[],
   });
 
   final ExpenseCategory category;
   final int count;
   final int grossPaise;
+  final List<String> descriptions;
 }
 
 /// Aggregated refund total linked to a category on a single calendar day.
@@ -493,6 +495,7 @@ class LedgerEngine {
     for (final date in sortedDates) {
       final expSums = <ExpenseCategory, int>{};
       final expCounts = <ExpenseCategory, int>{};
+      final expDescriptions = <ExpenseCategory, List<String>>{};
       final refundSums = <ExpenseCategory, int>{};
       final refundCounts = <ExpenseCategory, int>{};
       var dayGross = 0;
@@ -511,6 +514,16 @@ class LedgerEngine {
             (v) => v + 1,
             ifAbsent: () => 1,
           );
+          final desc = expense.description.trim();
+          if (desc.isNotEmpty) {
+            final list = expDescriptions.putIfAbsent(
+              expense.category,
+              () => <String>[],
+            );
+            if (!list.contains(desc)) {
+              list.add(desc);
+            }
+          }
         }
         for (final refund in expense.refunds) {
           if (refund.date == date) {
@@ -536,6 +549,9 @@ class LedgerEngine {
               category: category,
               count: expCounts[category]!,
               grossPaise: expSums[category]!,
+              descriptions: List<String>.unmodifiable(
+                expDescriptions[category] ?? const <String>[],
+              ),
             ),
       ];
       final refunds = <DayRefundItem>[

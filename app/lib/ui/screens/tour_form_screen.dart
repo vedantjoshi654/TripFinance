@@ -367,6 +367,16 @@ class _TourFormScreenState extends State<TourFormScreen> {
                               hintText: 'Why are you travelling?',
                             ),
                           ),
+                          const SizedBox(height: 13),
+                          FieldLabel('Trip description', optional: true),
+                          TextField(
+                            controller: _notes,
+                            maxLines: 3,
+                            textCapitalization: TextCapitalization.sentences,
+                            decoration: const InputDecoration(
+                              hintText: 'Summary or notes to show on PDF reports',
+                            ),
+                          ),
                         ],
                       ),
                     ),

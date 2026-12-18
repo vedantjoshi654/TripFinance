@@ -538,6 +538,9 @@ class _ReportDocument {
       if (profile.employeeName.trim().isNotEmpty) profile.employeeName.trim(),
       if (profile.companyName.trim().isNotEmpty) profile.companyName.trim(),
     ].join(' · ');
+    final tripDescription = tour.notes.trim().isNotEmpty
+        ? tour.notes.trim()
+        : tour.purpose.trim();
     final negative = summary.remainingPaise < 0;
 
     return pw.Container(
@@ -575,6 +578,13 @@ class _ReportDocument {
                     if (byline.isNotEmpty) ...[
                       pw.SizedBox(height: 2),
                       pw.Text(byline, style: smallMuted),
+                    ],
+                    if (tripDescription.isNotEmpty) ...[
+                      pw.SizedBox(height: 3),
+                      pw.Text(
+                        tripDescription,
+                        style: small.copyWith(color: _ink),
+                      ),
                     ],
                   ],
                 ),
@@ -686,11 +696,7 @@ class _ReportDocument {
             color: index.isEven ? PdfColors.white : _mist.withAlpha(0.55),
           ),
           children: [
-            _cell(
-              day.items[index].category.label,
-              align: pw.Alignment.centerLeft,
-              strong: true,
-            ),
+            _simpleCategoryCell(day.items[index]),
             _cell('${day.items[index].count}'),
             _cell(formatPaise(day.items[index].grossPaise), strong: true),
           ],
@@ -772,6 +778,38 @@ class _ReportDocument {
             ),
             children: rows,
           ),
+        ],
+      ),
+    );
+  }
+
+  pw.Widget _simpleCategoryCell(DayCategoryItem item) {
+    return pw.Container(
+      alignment: pw.Alignment.centerLeft,
+      padding: const pw.EdgeInsets.symmetric(horizontal: 9, vertical: 6.5),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        mainAxisSize: pw.MainAxisSize.min,
+        children: [
+          pw.Text(
+            item.category.label,
+            style: pw.TextStyle(
+              font: _semibold,
+              fontSize: 8.6,
+              color: _ink,
+            ),
+          ),
+          if (item.descriptions.isNotEmpty) ...[
+            pw.SizedBox(height: 1.5),
+            pw.Text(
+              item.descriptions.join(' · '),
+              style: pw.TextStyle(
+                font: _regular,
+                fontSize: 7.4,
+                color: _muted,
+              ),
+            ),
+          ],
         ],
       ),
     );
